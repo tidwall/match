@@ -20,23 +20,26 @@ import (
 //	c           matches character c (c != '*', '?', '\\')
 //	'\\' c      matches character c
 func Match(str, pattern string) bool {
-	return match0(str, pattern, false)
+	match, _ := match0(str, pattern, false)
+	return match
 }
 
 // MatchNoCase is the same as Match but performs a case-insensitive match.
 // Such that string "Hello World" with match with lower case pattern "hello*"
 func MatchNoCase(str, pattern string) bool {
-	return match0(str, pattern, true)
+	match, _ := match0(str, pattern, true)
+	return match
 }
 
-const defcomp = 10 // no more than 10x match calls per str codepoint
+const maxLimit = 100 // multiplyer. max limit for reading a single str byte
 
-func match0(str, pattern string, nocase bool) bool {
+func match0(str, pattern string, nocase bool) (matched, stopped bool) {
 	if pattern == "*" {
-		return true
+		return true, false
 	}
-	var counter int
-	return match(str, pattern, len(str), &counter, defcomp, nocase) == rMatch
+	limit := len(str) * maxLimit
+	r, _ := match(str, pattern, 0, limit, nocase)
+	return r == rMatch, r == rStop
 }
 
 // MatchLimit is the same as Match but will limit the complexity of the match
@@ -49,28 +52,22 @@ func match0(str, pattern string, nocase bool) bool {
 // Everytime it calls itself a counter is incremented.
 // The operation is stopped when counter > maxcomp*len(str).
 func MatchLimit(str, pattern string, maxcomp int) (matched, stopped bool) {
-	return matchLimit0(str, pattern, maxcomp, false)
+	if pattern == "*" {
+		return true, false
+	}
+	limit := len(str) * maxcomp
+	res, _ := match(str, pattern, 0, limit, false)
+	return res == rMatch, res == rStop
 }
 
 func MatchLimitNoCase(str, pattern string, maxcomp int,
 ) (matched, stopped bool) {
-	return matchLimit0(str, pattern, maxcomp, true)
-}
-
-func matchLimit0(str, pattern string, maxcomp int, nocase bool,
-) (matched, stopped bool) {
 	if pattern == "*" {
 		return true, false
 	}
-	if maxcomp < 1 {
-		maxcomp = 1
-	}
-	counter := 0
-	r := match(str, pattern, len(str), &counter, maxcomp, nocase)
-	if r == rStop {
-		return false, true
-	}
-	return r == rMatch, false
+	limit := len(str) * maxcomp
+	res, _ := match(str, pattern, 0, limit, true)
+	return res == rMatch, res == rStop
 }
 
 type result int
@@ -88,14 +85,7 @@ func tolower(r rune) rune {
 	return r
 }
 
-func match(str, pat string, slen int, counter *int, maxcomp int, nocase bool,
-) result {
-	// check complexity limit
-	if *counter > slen*maxcomp {
-		return rStop
-	}
-	*counter++
-
+func match(str, pat string, counter, limit int, nocase bool) (result, int) {
 	for len(pat) > 0 {
 		var wild bool
 		pc, ps := rune(pat[0]), 1
@@ -110,10 +100,14 @@ func match(str, pat string, slen int, counter *int, maxcomp int, nocase bool,
 				sc, ss = utf8.DecodeRuneInString(str)
 			}
 		}
+		counter++
+		if counter > limit {
+			return rStop, counter
+		}
 		switch pc {
 		case '?':
 			if ss == 0 {
-				return rNoMatch
+				return rNoMatch, counter
 			}
 		case '*':
 			// Ignore repeating stars.
@@ -123,46 +117,47 @@ func match(str, pat string, slen int, counter *int, maxcomp int, nocase bool,
 
 			// If this star is the last character then it must be a match.
 			if len(pat) == 1 {
-				return rMatch
+				return rMatch, counter
 			}
 
 			// Match and trim any non-wildcard suffix characters.
 			var ok bool
 			str, pat, ok = matchTrimSuffix(str, pat, nocase)
 			if !ok {
-				return rNoMatch
+				return rNoMatch, counter
 			}
 
 			// Check for single star again.
 			if len(pat) == 1 {
-				return rMatch
+				return rMatch, counter
 			}
 
 			// Perform recursive wildcard search.
-			r := match(str, pat[1:], slen, counter, maxcomp, nocase)
+			var r result
+			r, counter = match(str, pat[1:], counter, limit, nocase)
 			if r != rNoMatch {
-				return r
+				return r, counter
 			}
 			if len(str) == 0 {
-				return rNoMatch
+				return rNoMatch, counter
 			}
 			wild = true
 		default:
 			if ss == 0 {
-				return rNoMatch
+				return rNoMatch, counter
 			}
 			if pc == '\\' {
 				pat = pat[ps:]
 				pc, ps = utf8.DecodeRuneInString(pat)
 				if ps == 0 {
-					return rNoMatch
+					return rNoMatch, counter
 				}
 			}
 			if nocase {
 				sc, pc = tolower(sc), tolower(pc)
 			}
 			if sc != pc {
-				return rNoMatch
+				return rNoMatch, counter
 			}
 		}
 		str = str[ss:]
@@ -171,9 +166,9 @@ func match(str, pat string, slen int, counter *int, maxcomp int, nocase bool,
 		}
 	}
 	if len(str) == 0 {
-		return rMatch
+		return rMatch, counter
 	}
-	return rNoMatch
+	return rNoMatch, counter
 }
 
 // matchTrimSuffix matches and trims any non-wildcard suffix characters.
