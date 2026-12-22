@@ -29,11 +29,14 @@ func MatchNoCase(str, pattern string) bool {
 	return match0(str, pattern, true)
 }
 
+const defcomp = 10 // no more than 10x match calls per str codepoint
+
 func match0(str, pattern string, nocase bool) bool {
 	if pattern == "*" {
 		return true
 	}
-	return match(str, pattern, 0, nil, -1, nocase) == rMatch
+	var counter int
+	return match(str, pattern, len(str), &counter, defcomp, nocase) == rMatch
 }
 
 // MatchLimit is the same as Match but will limit the complexity of the match
@@ -58,6 +61,9 @@ func matchLimit0(str, pattern string, maxcomp int, nocase bool,
 ) (matched, stopped bool) {
 	if pattern == "*" {
 		return true, false
+	}
+	if maxcomp < 1 {
+		maxcomp = 1
 	}
 	counter := 0
 	r := match(str, pattern, len(str), &counter, maxcomp, nocase)
@@ -85,12 +91,10 @@ func tolower(r rune) rune {
 func match(str, pat string, slen int, counter *int, maxcomp int, nocase bool,
 ) result {
 	// check complexity limit
-	if maxcomp > -1 {
-		if *counter > slen*maxcomp {
-			return rStop
-		}
-		*counter++
+	if *counter > slen*maxcomp {
+		return rStop
 	}
+	*counter++
 
 	for len(pat) > 0 {
 		var wild bool

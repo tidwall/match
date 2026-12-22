@@ -524,3 +524,13 @@ func TestNoCase(t *testing.T) {
 		t.Fatal()
 	}
 }
+
+func TestMaxDepth(t *testing.T) {
+	start := time.Now()
+	if Match(strings.Repeat("a", 50000), "*a*b*a") {
+		t.Fatal()
+	}
+	if time.Since(start) > time.Second {
+		t.Fatal()
+	}
+}
