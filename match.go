@@ -37,7 +37,7 @@ func match0(str, pattern string, nocase bool) (matched, stopped bool) {
 	if pattern == "*" {
 		return true, false
 	}
-	limit := len(str) * maxLimit
+	limit := (len(str) + 1) * maxLimit
 	r, _ := match(str, pattern, 0, limit, nocase)
 	return r == rMatch, r == rStop
 }
@@ -50,12 +50,13 @@ func match0(str, pattern string, nocase bool) (matched, stopped bool) {
 // The underlying match routine is recursive and may call itself when it
 // encounters a sandwiched wildcard pattern, such as: `user:*:name`.
 // Everytime it calls itself a counter is incremented.
-// The operation is stopped when counter > maxcomp*len(str).
+// The operation is stopped when counter > maxcomp*(len(str)+1). The extra one
+// is for the end of str, so that an empty str can still match.
 func MatchLimit(str, pattern string, maxcomp int) (matched, stopped bool) {
 	if pattern == "*" {
 		return true, false
 	}
-	limit := len(str) * maxcomp
+	limit := (len(str) + 1) * maxcomp
 	res, _ := match(str, pattern, 0, limit, false)
 	return res == rMatch, res == rStop
 }
@@ -65,7 +66,7 @@ func MatchLimitNoCase(str, pattern string, maxcomp int,
 	if pattern == "*" {
 		return true, false
 	}
-	limit := len(str) * maxcomp
+	limit := (len(str) + 1) * maxcomp
 	res, _ := match(str, pattern, 0, limit, true)
 	return res == rMatch, res == rStop
 }

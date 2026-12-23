@@ -380,6 +380,39 @@ func TestRandomInput(t *testing.T) {
 		Match(string(b1), string(b2))
 	}
 }
+func TestEmptyString(t *testing.T) {
+	tests := []struct {
+		pattern string
+		want    bool
+	}{
+		{"", true},
+		{"*", true},
+		{"**", true},
+		{"****", true},
+		{"?", false},
+		{"*?", false},
+		{"**a", false},
+	}
+	for _, tt := range tests {
+		if got := Match("", tt.pattern); got != tt.want {
+			t.Errorf("Match(\"\", %q) = %v, want %v", tt.pattern, got, tt.want)
+		}
+		if got := MatchNoCase("", tt.pattern); got != tt.want {
+			t.Errorf("MatchNoCase(\"\", %q) = %v, want %v", tt.pattern, got, tt.want)
+		}
+		got, stopped := MatchLimit("", tt.pattern, 10)
+		if got != tt.want || stopped {
+			t.Errorf("MatchLimit(\"\", %q, 10) = %v, %v, want %v, false",
+				tt.pattern, got, stopped, tt.want)
+		}
+		got, stopped = MatchLimitNoCase("", tt.pattern, 10)
+		if got != tt.want || stopped {
+			t.Errorf("MatchLimitNoCase(\"\", %q, 10) = %v, %v, want %v, false",
+				tt.pattern, got, stopped, tt.want)
+		}
+	}
+}
+
 func testAllowable(pattern, exmin, exmax string) error {
 	min, max := Allowable(pattern)
 	if min != exmin || max != exmax {
