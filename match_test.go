@@ -538,4 +538,7 @@ func TestMaxDepth(t *testing.T) {
 	if !m || elapsed > time.Second {
 		t.Fatal()
 	}
+	if !Match("", "**") {
+		t.Fatal()
+	}
 }

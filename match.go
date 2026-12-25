@@ -20,26 +20,21 @@ import (
 //	c           matches character c (c != '*', '?', '\\')
 //	'\\' c      matches character c
 func Match(str, pattern string) bool {
-	match, _ := match0(str, pattern, false)
-	return match
+	if pattern == "*" {
+		return true
+	}
+	r, _ := match(str, pattern, 0, limit(str, maxLimit), false)
+	return r == rMatch
 }
 
 // MatchNoCase is the same as Match but performs a case-insensitive match.
 // Such that string "Hello World" with match with lower case pattern "hello*"
 func MatchNoCase(str, pattern string) bool {
-	match, _ := match0(str, pattern, true)
-	return match
-}
-
-const maxLimit = 100 // multiplyer. max limit for reading a single str byte
-
-func match0(str, pattern string, nocase bool) (matched, stopped bool) {
 	if pattern == "*" {
-		return true, false
+		return true
 	}
-	limit := len(str) * maxLimit
-	r, _ := match(str, pattern, 0, limit, nocase)
-	return r == rMatch, r == rStop
+	r, _ := match(str, pattern, 0, limit(str, maxLimit), true)
+	return r == rMatch
 }
 
 // MatchLimit is the same as Match but will limit the complexity of the match
@@ -49,14 +44,13 @@ func match0(str, pattern string, nocase bool) (matched, stopped bool) {
 // How it works:
 // The underlying match routine is recursive and may call itself when it
 // encounters a sandwiched wildcard pattern, such as: `user:*:name`.
-// Everytime it calls itself a counter is incremented.
+// Every time a byte is evaluated the counter is incremented.
 // The operation is stopped when counter > maxcomp*len(str).
 func MatchLimit(str, pattern string, maxcomp int) (matched, stopped bool) {
 	if pattern == "*" {
 		return true, false
 	}
-	limit := len(str) * maxcomp
-	res, _ := match(str, pattern, 0, limit, false)
+	res, _ := match(str, pattern, 0, limit(str, maxcomp), false)
 	return res == rMatch, res == rStop
 }
 
@@ -65,9 +59,18 @@ func MatchLimitNoCase(str, pattern string, maxcomp int,
 	if pattern == "*" {
 		return true, false
 	}
-	limit := len(str) * maxcomp
-	res, _ := match(str, pattern, 0, limit, true)
+	res, _ := match(str, pattern, 0, limit(str, maxcomp), true)
 	return res == rMatch, res == rStop
+}
+
+const maxLimit = 100 // multiplyer. max limit for reading a single str byte
+
+func limit(str string, max int) int {
+	limit := len(str) * max
+	if limit < max {
+		limit = max
+	}
+	return limit
 }
 
 type result int
