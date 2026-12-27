@@ -404,15 +404,40 @@ func TestAllowable(t *testing.T) {
 	if err := testAllowable("h解*ell*", "h解", "h觤"); err != nil {
 		t.Fatal(err)
 	}
+	// Escaped characters are literals, so the bounds must contain the
+	// escaped character itself rather than the backslash.
+	if err := testAllowable(`\*`, "*", "*"); err != nil {
+		t.Fatal(err)
+	}
+	if err := testAllowable(`\?`, "?", "?"); err != nil {
+		t.Fatal(err)
+	}
+	if err := testAllowable(`a\*b`, "a*b", "a*b"); err != nil {
+		t.Fatal(err)
+	}
+	if err := testAllowable(`\a*`, "a", "b"); err != nil {
+		t.Fatal(err)
+	}
+	if err := testAllowable(`\?*`, "?", "@"); err != nil {
+		t.Fatal(err)
+	}
+	if err := testAllowable(`a\*b*`, "a*b", "a*c"); err != nil {
+		t.Fatal(err)
+	}
+	if err := testAllowable(`\\*`, `\`, "]"); err != nil {
+		t.Fatal(err)
+	}
 }
 
 func TestIsPattern(t *testing.T) {
 	patterns := []string{
 		"*", "hello*", "hello*world", "*world",
 		"?", "hello?", "hello?world", "?world",
+		`\\*`, `a\*b*`, `\?*`,
 	}
 	nonPatterns := []string{
 		"", "hello",
+		`\*`, `\?`, `a\*b`, `\\`,
 	}
 	for _, pattern := range patterns {
 		if !IsPattern(pattern) {
