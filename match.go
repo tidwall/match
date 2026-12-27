@@ -234,6 +234,16 @@ func Allowable(pattern string) (min, max string) {
 	maxb := make([]byte, 0, len(pattern))
 	var wild bool
 	for i := 0; i < len(pattern); i++ {
+		if pattern[i] == '\\' && i+1 < len(pattern) {
+			// An escaped character is a literal, even if it is '*', '?'
+			// or '\\' itself. Copy the whole rune so the bounds contain
+			// the character the pattern actually matches.
+			_, size := utf8.DecodeRuneInString(pattern[i+1:])
+			minb = append(minb, pattern[i+1:i+1+size]...)
+			maxb = append(maxb, pattern[i+1:i+1+size]...)
+			i += size
+			continue
+		}
 		if pattern[i] == '*' {
 			wild = true
 			break
@@ -267,6 +277,12 @@ func Allowable(pattern string) (min, max string) {
 // IsPattern returns true if the string is a pattern.
 func IsPattern(str string) bool {
 	for i := 0; i < len(str); i++ {
+		if str[i] == '\\' && i+1 < len(str) {
+			// The next character is escaped, so it is a literal
+			// even if it is '*' or '?'.
+			i++
+			continue
+		}
 		if str[i] == '*' || str[i] == '?' {
 			return true
 		}
